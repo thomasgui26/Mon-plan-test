@@ -1,89 +1,64 @@
-MON PLAN - application iPhone pour suivre un plan d'entraînement Excel
-=====================================================================
+MON PLAN - application iPhone pour suivre un plan d'entraînement de course à pied
+==============================================================================
 
 Contenu du dossier
 - index.html            l'application
 - xlsx.full.min.js      lecteur Excel (SheetJS 0.18.5, licence Apache 2.0)
+- archivo.woff2         police Archivo (licence SIL OFL 1.1, voir archivo-OFL.txt)
 - sw.js                 permet à l'app de fonctionner hors connexion
 - manifest.webmanifest, icon-*.png   nom et icône sur l'écran d'accueil
 
 1. Mettre l'application en ligne (une seule fois)
-   Exemple avec GitHub Pages (gratuit) :
-   a. Créez un compte sur github.com, puis un nouveau dépôt public, par exemple « mon-plan ».
-   b. Dans le dépôt : Add file > Upload files, glissez TOUS les fichiers de ce dossier, puis « Commit changes ».
-   c. Settings > Pages > Source : « Deploy from a branch », branche « main », dossier « / (root) » > Save.
-   d. Une à deux minutes plus tard, l'app est disponible à l'adresse
-      https://VOTRE-NOM.github.io/mon-plan/
-   Tout autre hébergeur de site statique convient aussi (Netlify, Cloudflare Pages...).
-   Seul le code de l'app est en ligne : votre plan Excel reste sur votre téléphone.
+   GitHub Pages : Settings > Pages > Source « Deploy from a branch », branche « main », dossier « / (root) ».
+   L'app est ensuite à l'adresse https://VOTRE-NOM.github.io/NOM-DU-DEPOT/
+   Seul le code est en ligne : votre plan et vos notes restent sur votre téléphone.
 
 2. L'installer sur l'iPhone
-   a. Ouvrez l'adresse dans Safari.
-   b. Bouton Partager > « Sur l'écran d'accueil » > Ajouter.
-   c. Ouvrez « Mon plan » depuis l'icône.
+   Safari > bouton Partager > « Sur l'écran d'accueil » > Ajouter, puis ouvrez l'app depuis son icône.
+   Au premier lancement, choisissez le mode : « Je débute » (simplifié) ou « Je suis un plan détaillé » (complet).
+   Vous pouvez changer à tout moment dans Réglages.
 
 3. Charger votre plan
-   Onglet Fichier > « Importer un fichier Excel », puis choisissez le fichier
-   (Fichiers, iCloud Drive, OneDrive...). Faites l'import depuis l'icône :
-   l'app installée garde ses propres données, séparées de Safari.
+   Réglages > « Importer un fichier Excel ». Une ligne par séance avec une colonne Date suffit.
+   Réimporter une version modifiée garde les séances cochées.
+   Pour la séance guidée, écrivez le déroulé dans la colonne Détails, par exemple :
+   « Échauffement 20 min, 8 × 400 m récupération 1 min 30, retour au calme 10 min »
+   « 5 min de marche, puis 6 × (2 min de course / 1 min de marche), puis 5 min de marche »
 
-4. Mettre à jour le plan
-   Modifiez votre Excel, puis réimportez-le. Les séances cochées « faites » restent cochées.
+4. Les deux modes
+   - Simplifié : séances en mots simples (Tranquille, Soutenu, Vite), gros bouton « Je pars », conseil du jour,
+     ressenti en trois choix (Facile, Correct, Difficile), régularité de la semaine. Pas besoin de montre.
+   - Complet : tout le détail, onglet Parcours (volume par semaine), allures, Intervals.icu, charge et forme.
 
-Format du fichier : voir le modèle « Plan entrainement (modele).xlsx », feuille « Mode d'emploi ».
-Une ligne par séance avec une colonne Date suffit ; les autres colonnes sont facultatives.
+5. Ce que fait l'app
+   - Profil du plan : en haut de l'écran, le volume de chaque semaine dessine le parcours jusqu'à l'objectif ;
+     le point jaune indique où vous en êtes. Compte à rebours J-xx avant la course ou l'objectif.
+   - Barre de structure : chaque séance est découpée en étapes (échauffement, efforts, récupérations).
+   - Séance guidée (option) : chrono plein écran qui enchaîne les étapes, avec annonces vocales et bips,
+     écran maintenu allumé. Fonctionne sans montre. Si le téléphone se verrouille, le chrono se recale au retour.
+   - Déplacer une séance : choisissez un autre jour ; l'app signale les jours voisins d'une autre séance dure.
+   - Mes allures (option, mode complet) : à partir de votre VMA ou d'un temps de course, traduit « VMA 95 % »,
+     « allure semi », « EF »… en minutes au kilomètre et donne le temps de chaque répétition (400 m en 1'31…).
+     Sur une course : bracelet d'allure (passages au kilomètre) pour le temps visé, ou temps estimé avec la VMA.
+   - Météo du créneau et tenue (option) : meilleur moment pour courir dans la journée (pluie, vent, froid, nuit)
+     et tenue conseillée. Prévisions Open-Meteo ; seule la ville ou la position arrondie est envoyée.
+   - Carnet : après chaque séance, effort ressenti (1 à 10), durée, distance, douleurs, chaussures, note.
+     Charge ressentie = effort × minutes ; la dernière semaine est comparée aux 4 précédentes
+     (zone confortable, hausse marquée, hausse brutale). Une douleur signalée 2 fois en 14 jours déclenche une alerte.
+   - Chaussures (option) : kilométrage de chaque paire, alerte vers 600 km, usée à 700 km.
 
-5. Synchro Garmin (facultatif)
-   Une tâche GitHub (onglet Actions, « Synchro Garmin ») récupère vos activités, votre FC de repos
-   et votre sommeil toutes les 3 heures, les chiffre avec votre mot de passe et les dépose dans la
-   branche « garmin-data ». Le fichier est public mais illisible sans le mot de passe.
-   a. Garmin Connect (site web) > Paramètres > Personal API Key > Create Key (durée : 1 an). Copiez la clé.
-   b. GitHub > dépôt > Settings > Secrets and variables > Actions > New repository secret :
-      - GARMIN_API_KEY : la clé Garmin
-      - SYNC_PASSWORD : un mot de passe de votre choix (long), à garder
-   c. Onglet Actions > Synchro Garmin > Run workflow pour un premier passage.
-   d. Dans l'app : onglet Fichier > Garmin > saisissez le mot de passe (une seule fois).
-   Les séances se cochent toutes seules quand une activité du même jour leur correspond.
-   Clé expirée : créez-en une nouvelle et remplacez le secret GARMIN_API_KEY.
-   Option : variable SYNC_SINCE (AAAA-MM-JJ) pour fixer la date de départ du premier passage.
+6. Intervals.icu (mode complet, facultatif)
+   Envoie les séances de course et de vélo des 14 prochains jours vers Intervals.icu, qui les pousse dans
+   Garmin Connect puis sur la montre. Avec « Mes allures », les allures calculées deviennent les cibles des
+   séances de qualité. Intervals.icu renvoie aussi vos activités (les séances se cochent seules) et, avec
+   l'option Forme, FC de repos, sommeil et VFC.
+   a. intervals.icu/settings, bloc Garmin : cochez « Upload planned workouts » (tous les entraînements).
+   b. En bas de la même page : Developer Settings > API Key > (view) > Generate. Copiez la clé.
+   c. App > Réglages > Intervals.icu : collez la clé. Elle reste sur le téléphone.
 
-6. Séances sur la montre (Intervals.icu, gratuit)
-   L'app envoie les séances de course et de vélo des 14 prochains jours vers Intervals.icu,
-   qui les pousse dans le calendrier Garmin Connect ; la montre les reçoit à sa prochaine synchro.
-   a. Créez un compte sur intervals.icu et reliez Garmin Connect (page Settings, bloc Garmin).
-   b. Dans ce bloc, cochez « Upload planned workouts » (tous les entraînements, pas seulement Outdoor).
-   c. En bas de intervals.icu/settings : Developer Settings > API Key > (view) > Generate. Copiez la clé.
-   d. App > Fichier > « Garmin : séances sur la montre » : collez la clé, puis « Envoyer les 14 prochains jours ».
-   Renvoyez après chaque modification du plan : les séances déplacées sont mises à jour.
-   La clé Intervals.icu reste sur le téléphone : elle n'est jamais dans GitHub.
-   Option : interrupteur « Récupérer mes activités depuis Intervals.icu » (même section). Il lit vos
-   activités, FC de repos, sommeil et VFC depuis Intervals.icu, en plus de la synchro Garmin et sans
-   doublon. Le désactiver efface ces données du téléphone. Intervals.icu peut masquer les activités
-   venues de Garmin ou de Strava (règles de ces services) : la synchro Garmin reste alors la source fiable.
-
-7. Calcul de forme (option)
-   Fichier > Forme : l'interrupteur ajoute un 5e onglet « Forme » et un encadré sous la séance du jour.
+7. Forme (option, mode complet, données Intervals.icu)
    5 indicateurs (FC repos 35 %, charge 25 %, score sommeil 20 %, VFC 15 %, durée de sommeil 5 %) :
-   les 4 derniers jours comparés aux 28 précédents, pénalité de 0 à 3 chacun.
-   Indice = 75 % de la moyenne pondérée + 25 % de la pire pénalité.
-   Niveaux : très en forme < 0,5 ; en forme < 1,1 ; fatigué < 1,8 ; crevé au-delà.
-   Le ressenti peut dégrader le niveau sans limite et l'améliorer d'un cran au plus.
-   Le bouton de l'encadré envoie la séance du jour adaptée à la forme sur la montre (via Intervals.icu).
-   La synchro Garmin garde 60 jours de FC de repos, sommeil et VFC, et le temps par zone de FC.
-   Le calcul démarre avec les données disponibles (« calcul provisoire ») et s'affine jusqu'à 28 jours de base.
-   Dans l'onglet Forme, « Synchroniser depuis Intervals.icu » relit 60 jours de données à la demande.
+   les 4 derniers jours comparés aux 28 précédents. Le ressenti du matin peut ajuster le niveau.
+   Le conseil apparaît sous la séance du jour, avec un bouton pour envoyer la séance adaptée sur la montre.
 
-8. Séances inversées
-   Vous avez fait la séance du lendemain (ou celle de la veille) à la place de celle du jour ?
-   - Automatique : si l'activité du jour (Garmin ou Intervals.icu) ressemble nettement plus à la séance
-     de la veille ou du lendemain (même sport, durée ou distance à 20 % près), un encadré propose
-     « Inverser les deux jours ». « Ignorer » ne le propose plus pour ces deux jours.
-   - À la main : cochez « faite » une séance d'un jour à venir, l'app demande si vous l'avez faite
-     aujourd'hui. « Inverser » échange ce jour et aujourd'hui ; « Juste cocher » coche sans rien déplacer.
-   Une séance déplacée affiche « Déplacée du ... » et un lien « Annuler l'inversion ». Les coches suivent
-   leur séance. Si vous envoyez déjà vos séances vers la montre, l'envoi est refait automatiquement.
-   Les inversions restent sur le téléphone (votre Excel n'est pas modifié) et tiennent quand vous
-   réimportez le même fichier ; importer un autre fichier ou revenir à l'exemple les efface.
-
-Confidentialité : ce dépôt ne contient que le code de l'app. Votre plan reste sur le téléphone,
-vos données Garmin sont chiffrées (branche garmin-data) et les journaux GitHub ne contiennent aucune donnée.
+Confidentialité : ce dépôt ne contient que le code. Plan, notes, chaussures et clé Intervals.icu restent sur le téléphone.
