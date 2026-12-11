@@ -47,9 +47,20 @@ Contenu du dossier
      (zone confortable, hausse marquée, hausse brutale). Une douleur signalée 2 fois en 14 jours déclenche une alerte.
    - Chaussures (option) : kilométrage de chaque paire, alerte vers 600 km, usée à 700 km.
 
+   - Rameur et renforcement (option) : cochez votre matériel (cage à squat et barre, banc, haltères, kettlebell)
+     et le nombre de séances par semaine (0 à 2 de chaque). L'app les ajoute au plan, à partir du jour où
+     l'option est activée, en priorité sur les jours libres. Pas de renfo la veille d'une séance de qualité ou
+     d'une sortie longue, deux jours d'écart entre deux renfos, rien dans les 2 jours autour d'une course,
+     pas de renfo la semaine de course. Les renfos alternent jambes / haut du corps et gainage ; les séries suivent
+     le plan : fondation (3 × 10), force (4 × 5), entretien les 2 semaines avant la course, une semaine allégée sur 4.
+     Rameur : endurance (20-22 coups/min) ou fractionné (3 min à 26-28 coups/min), jamais la veille d'une séance dure.
+     Les renfos et rameurs déjà prévus dans votre Excel sont comptés. En séance guidée, chaque série se valide
+     avec « Série faite » et le repos se décompte tout seul. Une séance ajoutée se déplace dans sa semaine.
+
 6. Intervals.icu (mode complet, facultatif)
    Envoie les séances de course et de vélo des 14 prochains jours vers Intervals.icu, qui les pousse dans
-   Garmin Connect puis sur la montre. Avec « Mes allures », les allures calculées deviennent les cibles des
+   Garmin Connect puis sur la montre. Les séances de rameur et de renforcement ajoutées par l'app partent aussi
+   (Rowing et WeightTraining). Avec « Mes allures », les allures calculées deviennent les cibles des
    séances de qualité. Intervals.icu renvoie aussi vos activités (les séances se cochent seules) et, avec
    l'option Forme, FC de repos, sommeil et VFC.
    a. intervals.icu/settings, bloc Garmin : cochez « Upload planned workouts » (tous les entraînements).

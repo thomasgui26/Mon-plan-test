@@ -99,6 +99,11 @@ h1{font:800 clamp(40px,11vw,60px)/1 var(--cd);font-variation-settings:"wdth" 62;
 .note b{display:block;font-size:13px;color:var(--mute);font-weight:600}
 .xtra{margin:12px 0 0;display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:4px 16px;font-size:15px}
 .xtra dt{color:var(--mute)}.xtra dd{margin:0;overflow-wrap:anywhere}
+.exl{list-style:none;margin:16px 0 0;padding:0;border-top:2px solid var(--ink)}
+.exl li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:baseline}
+.exl .en{font-weight:600;font-size:17px;line-height:1.3}
+.exl .es{font:800 24px/1.1 var(--cd);font-variation-settings:"wdth" 62;text-align:right;max-width:11em;font-variant-numeric:tabular-nums}
+.exl .ed{grid-column:1/-1;font-size:14px;color:var(--mute);line-height:1.4}
 .ex{margin-top:14px;overflow-x:auto}
 .ex table{border-collapse:collapse;width:100%;font-size:15px}
 .ex th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;padding:6px 5px;border-bottom:1.5px solid var(--ink)}
@@ -1102,7 +1107,7 @@ var IV = (function(){
     const ev = [], shown = [], per = {};
     const ft = formToday(), lv = ft && ft.fin != null ? ft.fin : -1;
     S.filter((s) => s.d >= from && s.d <= to).forEach((s) => {
-      let c = IV.convert(paceInject(s)), name = s.title;
+      let c = s.iv ? Object.assign({}, s.iv) : IV.convert(paceInject(s)), name = s.title;
       if (s.d === TODAY && lv >= 2) {
         const a = adjust(s, lv);
         if (a.kind === 'rest') return;
@@ -1259,6 +1264,7 @@ var IV = (function(){
     return 'Vite';
   }
   function parseSteps(s) {
+    if (s.steps) return s.steps.map((x) => Object.assign({}, x));
     if (s.cat === 'rest' || s.cat === 'str') return [];
     const src = s.det || s.title || '';
     const segs = [];
@@ -1331,7 +1337,7 @@ var IV = (function(){
     if (!out.length && s.dur) out.push(st(bike ? 'bike' : s.cat === 'cross' ? 'run' : 'run', s.dur * 60, bike ? 'Vélo' : s.cat === 'cross' ? s.type || 'Activité' : 'Course'));
     return out;
   }
-  const stepColor = (s, x) => (x.k === 'work' ? (s.cat === 'race' ? 'var(--c-race)' : 'var(--c-qual)') : x.k === 'bike' ? 'var(--c-cross)' : 'var(--c-easy)');
+  const stepColor = (s, x) => (x.k === 'set' || x.k === 'hold' ? 'var(--c-str)' : x.k === 'row' || (s.gen === 'row' && x.k === 'work') ? 'var(--c-cross)' : x.k === 'work' ? (s.cat === 'race' ? 'var(--c-race)' : 'var(--c-qual)') : x.k === 'bike' ? 'var(--c-cross)' : 'var(--c-easy)');
   const stepCls = (x) => (x.k === 'rec' ? 'r' : ['walk', 'warm', 'cool'].includes(x.k) ? 'e' : '');
   function structBar(s) {
     const L = parseSteps(s);
@@ -1445,6 +1451,7 @@ var IV = (function(){
       const nd = swapD(d);
       arr.push(Object.assign({}, s, { d: nd, o: i, od: nd !== d ? d : undefined, cat: fixCat(s) }));
     });
+    genXtra(arr).forEach((s) => arr.push(s));
     arr.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.o - b.o));
     byD = {};
     arr.forEach((s) => { (byD[s.d] = byD[s.d] || []).push(s); s.k = byD[s.d].length - 1; s.id = s.d + '|' + s.k + '|' + P.norm(s.title).slice(0, 24); });
@@ -1469,11 +1476,119 @@ var IV = (function(){
   const chip = (s) => `<span class="chip">${dotS(s.cat)}${esc(s.type || CAT[s.cat][0])}</span>`;
   const nextGoal = () => S.find((s) => s.d >= TODAY && isGoal(s)) || null;
 
+  // ---------- rameur et renforcement ajoutés par l'app ----------
+  let EQ = Object.assign({ rack: false, bench: false, db: false, kb: false }, LS.get('mp.eq') || {});
+  let XN = Object.assign({ s: 2, r: 1 }, LS.get('mp.xn') || {});
+  let XMV = LS.get('mp.xmv') || {};
+  const XO = 100000, BW = 'poids du corps';
+  const PH = { fon: ['Fondation', 'modérée, 3 en réserve'], for: ['Force', 'lourde, 2 en réserve'], ent: ['Entretien', 'moyenne, 3 en réserve'] };
+  const restSec = (t) => { const m = String(t || '').match(/(\d+)\s*min(?:\s*(\d+))?|(\d+)\s*s/); return m ? (m[3] ? +m[3] : +m[1] * 60 + (m[2] ? +m[2] : 0)) : 60; };
+  function strSess(wi, k, d, ph, deload, ab) {
+    const E = EQ, L = PH[ph][1], X = [], sets = (a) => Math.max(1, a - (deload ? 1 : 0));
+    const main = { fon: [3, '10'], for: [4, '5'], ent: [2, '5'] }[ph], acc = { fon: [3, '8 / jambe'], for: [3, '6 / jambe'], ent: [2, '6 / jambe'] }[ph];
+    const rM = ph === 'for' ? '2 min 30' : '2 min', rA = '1 min 30', hold = ph === 'fon' ? 30 : 45;
+    const add = (n, s, r, l, rs, no, h) => X.push({ n, s: String(sets(s)), r, l, rs, no: no || '', h: h || 0 });
+    const tool = E.kb ? 'kettlebell' : 'haltère';
+    if (ab === 0) {
+      if (E.rack) add('Squat barre (cage)', main[0], main[1], L, rM, 'Cuisses parallèles au sol, dos neutre.');
+      else if (E.db || E.kb) add(`Goblet squat ${tool}`, main[0], ph === 'for' ? '8' : main[1], L, rM, 'Charge tenue contre la poitrine.');
+      else add('Squat', main[0], '15', BW, rA, 'Descente lente, 3 secondes.');
+      if (E.rack || E.db || E.kb) add(`Soulevé de terre roumain ${E.rack ? 'barre' : E.db ? 'haltères' : 'kettlebell'}`, main[0], ph === 'for' ? '6' : '10', L, rM, 'Hanches vers l’arrière, genoux à peine fléchis.');
+      else add('Pont fessier sur une jambe', 3, '12 / jambe', BW, rA);
+      add(E.bench ? `Fente bulgare${E.db ? ' haltères' : E.kb ? ' kettlebell' : ''}` : 'Fente arrière', acc[0], acc[1], E.db || E.kb ? L : BW, rA, E.bench ? 'Pied arrière posé sur le banc, genou avant dans l’axe.' : 'Genou avant dans l’axe du pied.');
+      add(`Mollets sur une jambe${E.db ? ' (haltère)' : ''}`, ph === 'ent' ? 2 : 3, '12 / jambe', E.db ? 'moyenne' : BW, '1 min', 'Montée 1 s, descente 3 s : protège le tendon d’Achille.');
+      add('Gainage face', 3, hold + ' s', BW, '45 s', '', hold);
+    } else {
+      if (E.kb || E.db) add(`Swing ${tool}`, ph === 'ent' ? 2 : 3, ph === 'for' ? '12' : '15', 'moyenne, explosif', rA, 'Le mouvement part des hanches, pas des bras.');
+      else add('Squat sauté', ph === 'ent' ? 2 : 3, '8', BW, rA, 'Réception souple.');
+      if (E.bench && (E.rack || E.db)) add(`Développé couché ${E.rack ? 'barre' : 'haltères'}`, main[0], main[1], L, rM);
+      else add('Pompes', 3, ph === 'for' ? '10' : '12', BW, rA, 'Sur les genoux si besoin.');
+      if (E.db || E.kb) add(`Rowing ${E.db ? 'haltère' : 'kettlebell'} un bras`, main[0], ph === 'for' ? '8 / bras' : '10 / bras', L, rA, E.bench ? 'Genou et main en appui sur le banc.' : 'Buste penché, dos plat.');
+      else add('Superman', 3, '12', BW, rA, 'Bras et jambes décollés 2 secondes.');
+      add(E.bench ? `Montée sur banc${E.db ? ' haltères' : E.kb ? ' kettlebell' : ''}` : 'Fentes marchées', acc[0], acc[1], E.db || E.kb ? L : BW, rA, E.bench ? 'Pousse avec la jambe du haut, pas avec celle du bas.' : '');
+      if (E.kb || E.db) add(`Marche du fermier (${E.kb ? 'kettlebell' : 'haltères'})`, 3, '30 m', 'lourde', '1 min', 'Grand, épaules basses, pas rapides.');
+      add(E.bench ? 'Planche Copenhague' : 'Gainage latéral', 2, (ph === 'fon' ? 20 : 30) + ' s / côté', BW, '45 s', E.bench ? 'Pied du dessus posé sur le banc : renforce les adducteurs.' : '', ph === 'fon' ? 20 : 30);
+    }
+    // étapes de la séance guidée : séries à valider, gainages chronométrés, repos minutés
+    const steps = [st('warm', 480, 'Échauffement', 'Rameur ou vélo facile, puis mobilité hanches et chevilles')];
+    X.forEach((e, ei) => {
+      const n = +e.s, side = /côté/.test(e.r);
+      for (let i = 1; i <= n; i++) {
+        if (e.h) (side ? ['côté gauche', 'côté droit'] : ['']).forEach((c) => steps.push(Object.assign(st('work', e.h, e.n, `Série ${i} sur ${n}${c ? ', ' + c : ''}`), { k: 'hold' })));
+        else steps.push({ k: 'set', man: true, sec: 50, lbl: e.n, big: e.r.replace(' / ', ' / '), sub: `Série ${i} sur ${n}${e.l !== BW ? ', charge ' + e.l : ''}` });
+        if (!(ei === X.length - 1 && i === n)) steps.push(st('rec', i === n ? Math.max(60, restSec(e.rs)) : restSec(e.rs), i === n ? 'Repos, puis exercice suivant' : 'Repos'));
+      }
+    });
+    const dur = Math.round(steps.reduce((a, x) => a + x.sec, 0) / 60);
+    const title = ab === 0 ? 'Renfo jambes' : 'Renfo haut du corps et gainage';
+    return { d, w: null, type: 'Renforcement', title, cat: 'str', gen: 'str', phase: PH[ph][0], int: E.rack || E.db || E.kb ? 'Charge ' + L : 'Poids du corps, ' + L.split(', ')[1], dur, dist: null, durT: '', distT: '', x: [], sh: '', o: XO + wi * 10 + k, ex: X, steps,
+      det: 'Échauffement 8 min (rameur ou vélo facile, mobilité hanches et chevilles), puis les exercices dans l’ordre. Garde des répétitions en réserve : jamais jusqu’à l’échec.',
+      notes: deload ? 'Semaine allégée : une série de moins partout.' : ph === 'ent' ? 'Proche de la course : charges moyennes, rien de nouveau.' : ph === 'for' ? 'Phase force : peu de répétitions, charges lourdes, repos complets.' : '',
+      iv: { sport: 'WeightTraining', text: X.map((e) => `${e.n} : ${e.s} × ${e.r}${e.l !== BW ? ', ' + e.l : ''}`).join('\n'), structured: false } };
+  }
+  function rowSess(wi, k, d, ph, deload, kind, light) {
+    let steps, title, det, iv, int;
+    if (kind === 0 || light) {
+      const tot = light ? 20 : Math.max(20, Math.min(40, 25 + wi * 2) - (deload ? 5 : 0)), mid = tot - 10;
+      steps = [st('warm', 300, 'Échauffement', 'Rame souplement, 18 à 20 coups par minute'), Object.assign(st('run', mid * 60, 'Rameur régulier', '20 à 22 coups par minute, tu peux parler'), { k: 'row' }), st('cool', 300, 'Retour au calme', 'Très facile')];
+      title = 'Rameur endurance'; int = '20-22 coups/min, aisance';
+      det = `5 min d’échauffement, puis ${mid} min régulier à 20-22 coups par minute, puis 5 min très facile. Poussée des jambes d’abord, puis le dos, puis les bras.`;
+      iv = { sport: 'Rowing', text: `- 5m Z1 HR\n- ${mid}m Z2 HR\n- 5m Z1 HR`, structured: true };
+    } else {
+      const n = Math.max(3, Math.min(6, 4 + Math.floor(wi / 3)) - (deload ? 1 : 0));
+      steps = [st('warm', 480, 'Échauffement', 'Facile, avec 3 accélérations de 10 coups')];
+      for (let i = 1; i <= n; i++) { steps.push(Object.assign(st('work', 180, 'Soutenu', '26 à 28 coups par minute, effort 7 sur 10'), { rep: `${i}/${n}` })); if (i < n) steps.push(st('rec', 90, 'Facile', 'Rame lentement, souffle')); }
+      steps.push(st('cool', 300, 'Retour au calme', 'Très facile'));
+      title = 'Rameur fractionné'; int = '26-28 coups/min sur les efforts';
+      det = `8 min d’échauffement, puis ${n} × (3 min soutenu à 26-28 coups par minute / 90 s facile), puis 5 min très facile.`;
+      iv = { sport: 'Rowing', text: `- 8m Z1 HR\n\n${n}x\n- 3m Z3 HR\n- 90s Z1 HR\n\n- 5m Z1 HR`, structured: true };
+    }
+    const dur = Math.round(steps.reduce((a, x) => a + x.sec, 0) / 60);
+    return { d, w: null, type: 'Rameur', title, cat: 'cross', gen: 'row', phase: PH[ph][0], int, dur, dist: null, durT: '', distT: '', x: [], ex: [], sh: '', o: XO + wi * 10 + 5 + k, steps, det, notes: deload ? 'Semaine allégée.' : '', iv };
+  }
+  function genXtra(arr) {
+    if (!OPT.xtra || !arr.length || (!XN.s && !XN.r)) return [];
+    const by = {};
+    arr.forEach((s) => { (by[s.d] = by[s.d] || []).push(s); });
+    const W = (d) => (by[d] || []).filter((s) => s.cat !== 'rest');
+    const isH = (d) => W(d).some((s) => ['qual', 'long', 'race'].includes(s.cat));
+    const races = arr.filter(isGoal).map((s) => s.d).sort();
+    const ds = arr.map((s) => s.d).sort(), m0 = P.monday(ds[0]), m1 = P.monday(ds[ds.length - 1]);
+    const N = Math.round((P.toU(m1) - P.toU(m0)) / 6048e5) + 1, from = OPT.xtraFrom || '0000';
+    const out = [];
+    let rowN = 1;
+    for (let wi = 0; wi < N && wi < 400; wi++) {
+      const m = P.addD(m0, 7 * wi);
+      if (P.addD(m, 6) < from) continue;
+      const days = [...Array(7)].map((_, i) => P.addD(m, i)).filter((d) => d >= from);
+      const race = races.find((r) => r >= m && r <= P.addD(m, 13));
+      const raceWeek = !!race && race <= P.addD(m, 6);
+      const ph = race ? 'ent' : wi < Math.max(2, Math.round(N / 3)) ? 'fon' : 'for';
+      const deload = ph !== 'ent' && wi % 4 === 3;
+      const have = days.flatMap(W);
+      let ns = Math.max(0, XN.s - have.filter((s) => s.cat === 'str').length);
+      let nr = Math.max(0, XN.r - have.filter((s) => /rameur|rowing|aviron/.test(P.norm(s.type + ' ' + s.title))).length);
+      if (raceWeek) { ns = 0; nr = Math.min(nr, 1); } else if (ph === 'ent') ns = Math.min(ns, 1);
+      const used = {}, sD = [], rD = [], exS = days.filter((d) => W(d).some((s) => s.cat === 'str'));
+      const okDay = (d) => !(race && d >= P.addD(race, -2) && d <= P.addD(race, 2));
+      const pick = (score) => { let best = null, bs = -Infinity; days.forEach((d, i) => { if (used[d] || !okDay(d)) return; const sc = score(d) - i * 0.01; if (sc > bs) { bs = sc; best = d; } }); return bs > -2.9 ? best : null; };
+      const free = (d) => !W(d).length;
+      for (let i = 0; i < ns; i++) { const d = pick((d) => (free(d) ? 3 : 0) - (isH(P.addD(d, 1)) ? 4 : 0) - (isH(d) ? 1 : 0) - (sD.concat(exS).some((x) => Math.abs(daysBetween(x, d)) <= 1) ? 6 : 0) - (W(d).some((s) => s.cat === 'str') ? 9 : 0)); if (!d) break; used[d] = 1; sD.push(d); }
+      for (let i = 0; i < nr; i++) { const d = pick((d) => (free(d) ? 3 : 0) + (isH(P.addD(d, -1)) ? 1 : 0) - (isH(d) ? 3 : 0) - (rD.some((x) => Math.abs(daysBetween(x, d)) <= 1) ? 3 : 0)); if (!d) break; used[d] = 1; rD.push(d); }
+      sD.sort().forEach((d, k) => out.push(strSess(wi, k, d, ph, deload, ph === 'ent' ? 1 : (wi * Math.max(1, XN.s) + k) % 2)));
+      // fractionné au rameur seulement loin des séances dures
+      rD.sort().forEach((d, k) => out.push(rowSess(wi, k, d, ph, deload, isH(P.addD(d, 1)) || isH(d) ? 0 : rowN++ % 2, raceWeek)));
+    }
+    out.forEach((s) => { const mv = XMV[s.o]; if (mv && P.monday(mv) === P.monday(s.d)) s.d = mv; });
+    return out;
+  }
+
   // ---------- mode simplifié : l'effort en mots ----------
   function effort(s) {
     const t = P.norm([s.type, s.title, s.int, s.det].join(' '));
     if (s.cat === 'rest') return [0, 'Repos', 'Récupère : c’est pendant le repos que le corps progresse.'];
     if (s.cat === 'str') return [2, 'Renforcement', 'Des exercices pour rendre muscles et articulations plus solides.'];
+    if (s.gen === 'row') return /fractionne/.test(t) ? [2, 'Soutenu', 'Sur les efforts, tu peux dire quelques mots, pas plus.'] : [1, 'Tranquille', 'Rame régulièrement, tu dois pouvoir parler.'];
     if (s.cat === 'cross') return [1, 'Activité douce', 'Bouge sans les chocs de la course : vélo, natation ou marche.'];
     if (isGoal(s)) return [3, 'Jour J', 'Pars doucement, accélère seulement si tout va bien.'];
     if (/seuil|tempo|allure semi|allure 10|allure marathon/.test(t)) return [2, 'Soutenu', 'Tu peux dire quelques mots, pas faire des phrases.'];
@@ -1493,6 +1608,11 @@ var IV = (function(){
   // ---------- cartes ----------
   function moveBox(s) {
     if (mvOpen !== s.id) return '';
+    if (s.gen) {
+      const m = P.monday(s.d), opts = [...Array(7)].map((_, i) => P.addD(m, i)).filter((d) => d !== s.d && d >= TODAY);
+      if (!opts.length) return `<div class="mvbox"><p>Plus d'autre jour disponible cette semaine.</p><div class="bf"><button class="btn sm" data-mv="">Fermer</button></div></div>`;
+      return `<div class="mvbox"><p><b>Déplacer dans la semaine</b> ${s.cat === 'str' ? 'Évite la veille d\u2019une séance dure (en orange).' : ''}</p><div class="mvd">${opts.map((d) => { const there = work(byD[d] || []).filter((x) => x.id !== s.id), nx = s.cat === 'str' ? work(byD[P.addD(d, 1)] || []).find(hard) : null; return `<button data-xmvto="${d}|${s.o}" class="${nx ? 'w' : ''}"><span>${esc(fWd(d))}</span><b>${+d.slice(8)}</b><span>${nx ? 'veille : ' + esc(nx.type || CAT[nx.cat][0]).toLowerCase() : there.length ? 'avec ' + esc(there[0].type || CAT[there[0].cat][0]).toLowerCase() : 'jour libre'}</span></button>`; }).join('')}</div><div class="bf">${XMV[s.o] ? `<button class="btn sm" data-xmvto="|${s.o}">Remettre le jour proposé</button>` : ''}<button class="btn sm" data-mv="">Annuler</button></div></div>`;
+    }
     const opts = [];
     for (let i = -3; i <= 4; i++) { const d = P.addD(s.d, i); if (d === s.d || d < TODAY) continue; opts.push(d); }
     if (!opts.length) return `<div class="mvbox"><p>Aucun jour disponible autour de cette séance.</p></div>`;
@@ -1516,6 +1636,7 @@ var IV = (function(){
     return `${logLine}${moveBox(s)}<div class="bf">${runB}${doneB}${logB}${mvB}${s.phase && !simple() ? `<span class="ph1">Phase ${esc(s.phase)}</span>` : ''}</div>`;
   }
   function moved(s) { return s.od ? `<p class="mv">${MOVE}Déplacée du ${esc(fLongL(s.od))}<button class="lnk2" data-unswap="${swOf(s.d)}">Annuler</button></p>` : ''; }
+  const exTable = (s) => (s.ex && s.ex.length ? `<ul class="exl">${s.ex.map((e) => { const sr = [e.s, e.r].filter(Boolean).join(' × '), dd = [e.l ? (e.l === BW ? 'Poids du corps' : 'Charge ' + e.l) : '', e.rs ? 'repos ' + e.rs : ''].filter(Boolean).join(', '); return `<li><span class="en">${esc(e.n)}</span><span class="es">${esc(sr)}</span>${dd || e.no ? `<span class="ed">${esc(dd)}${dd && e.no ? '. ' : ''}${esc(e.no || '')}</span>` : ''}</li>`; }).join('')}</ul>` : '');
   function card(s, label) {
     if (simple()) return cardS(s, label);
     const f = [];
@@ -1524,10 +1645,10 @@ var IV = (function(){
     const pc = paces(s), rt = repTimes(s);
     if (s.int && !(pc.length && P.norm(s.int).replace(/[^a-z0-9]/g, '').length < 14)) f.push(['Intensité', s.int, s.int.length > 8 ? 1 : 0]);
     const ga = actBy[s.id];
-    const ex = s.ex && s.ex.length ? `<div class="ex"><table><thead><tr><th>Exercice</th><th>Séries</th><th>Rép.</th><th>Charge</th>${s.ex.some((e) => e.rs) ? '<th>Récup</th>' : ''}</tr></thead><tbody>${s.ex.map((e) => `<tr><td>${esc(e.n)}${e.no ? `<span class="nb">${esc(e.no)}</span>` : ''}</td><td class="n">${esc(e.s)}</td><td class="n">${esc(e.r)}</td><td class="n">${esc(e.l)}</td>${s.ex.some((x) => x.rs) ? `<td class="n">${esc(e.rs)}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '';
+    const ex = exTable(s);
     return `<article class="card" style="--c:var(${CAT[s.cat][1]})">
       <div class="ct"><span>${esc(label)}</span>${chip(s)}</div>
-      <h2>${esc(s.title)}</h2>${moved(s)}
+      <h2>${esc(s.title)}</h2>${moved(s)}${s.gen ? `<p class="mv">Ajoutée par l'option Rameur et renforcement${s.phase ? ', phase ' + esc(s.phase.toLowerCase()) : ''}</p>` : ''}
       ${f.length ? `<div class="figs">${f.map((x) => `<div class="fig${x[2] ? ' txt' : ''}"><div class="l">${x[0]}</div><div class="v">${esc(x[1])}</div></div>`).join('')}</div>` : ''}
       ${structBar(s)}
       ${pc.length ? `<div class="pace">${pc.map((p) => `<div><b>${pRange(p)}<small>/km</small></b><span>${esc(p.lbl)}</span></div>`).join('')}${rt ? `<div><b>${esc(rt.split(' en ')[1])}</b><span>par ${esc(rt.split(' en ')[0])}</span></div>` : ''}</div>` : ''}
@@ -1543,11 +1664,11 @@ var IV = (function(){
     const e = effort(s);
     return `<article class="card" style="--c:var(${CAT[s.cat][1]})">
       <div class="ct"><span>${esc(label)}</span>${chip(s)}</div>
-      <h2>${esc(s.title)}</h2>${moved(s)}
+      <h2>${esc(s.title)}</h2>${moved(s)}${s.gen ? `<p class="mv">Ajoutée par l'option Rameur et renforcement</p>` : ''}
       <div class="figs"><div class="fig"><div class="l">Durée</div><div class="v">${s.dur != null ? fDur(s.dur) : esc(s.durT || '–')}</div></div><div class="fig"><div class="l">Effort</div><div class="eff">${effBars(s, e)}<b>${esc(e[1])}</b></div></div></div>
       <p class="small" style="margin:8px 0 0">${esc(e[2])}</p>
       ${structBar(s)}
-      ${s.det ? `<p class="det">${esc(s.det)}</p>` : ''}
+      ${s.det ? `<p class="det">${esc(s.det)}</p>` : ''}${exTable(s)}
       ${s.notes ? `<div class="note"><b>Conseil du plan</b>${esc(s.notes)}</div>` : ''}
       ${actions(s)}
     </article>`;
@@ -1654,9 +1775,9 @@ var IV = (function(){
     const l = byD[sel] || [];
     const lbl = sel === TODAY ? 'Séance du jour' : sel === P.addD(TODAY, 1) ? 'Demain' : sel < TODAY ? 'Séance passée' : 'Séance prévue';
     const cards = l.length ? l.map((s, i) => card(s, lbl + (l.length > 1 ? ` (${i + 1} sur ${l.length})` : ''))).join('') : restCard(sel);
-    const runS = work(l)[0];
-    const wx = sel >= TODAY && sel <= P.addD(TODAY, 2) && runS && runS.cat !== 'str' ? wxCard(sel, runS) : '';
-    const tip = simple() && runS && sel >= TODAY ? `<div class="tip"><b>Conseil</b>${esc(tipFor(runS, sel))}</div>` : '';
+    const runS = work(l).find((s) => s.cat !== 'str' && !s.gen) || null;
+    const wx = sel >= TODAY && sel <= P.addD(TODAY, 2) && runS ? wxCard(sel, runS) : '';
+    const tip = simple() && work(l).length && sel >= TODAY ? `<div class="tip"><b>Conseil</b>${esc(tipFor(runS || work(l)[0], sel))}</div>` : '';
     const next = S.filter((s) => s.d > sel && s.cat !== 'rest').slice(0, simple() ? 3 : 5);
     const wm = sum(ws, 'dur'), wk = sum(ws, 'dist'), wd = ws.filter(isDone).length;
     const xs = extraBy[sel] || [];
@@ -1820,6 +1941,10 @@ var IV = (function(){
         ${swR('guide', 'Séance guidée', 'Un chrono plein écran découpe la séance en étapes (échauffement, efforts, récup) et les annonce.')}
         ${OPT.guide ? swR('voice', 'Annonces vocales', 'Une voix annonce chaque étape. Gardez l’écran allumé pour l’entendre.') + swR('beep', 'Bips de fin d’étape', 'Trois bips sur les 3 dernières secondes.') : ''}
         ${swR('wx', 'Météo du créneau et tenue', 'Le meilleur moment pour courir aujourd’hui et quoi mettre.')}${wxP}
+        ${swR('xtra', 'Rameur et renforcement', 'Ajoute des séances de renfo et de rameur adaptées à ton matériel, aux bons jours.')}${OPT.xtra ? `<div class="pan" style="background:var(--bg);margin:6px 0 10px;padding:14px"><p style="margin-top:0"><b>Matériel disponible</b></p><div class="zones">${[['rack', 'Cage à squat et barre'], ['bench', 'Banc'], ['db', 'Haltères'], ['kb', 'Kettlebell']].map(([k, l]) => `<button data-eq="${k}" aria-pressed="${!!EQ[k]}">${l}</button>`).join('')}</div><p class="small">Sans matériel coché : exercices au poids du corps. Le rameur est supposé disponible.</p>
+          <p class="lbl">Renforcement par semaine</p><div class="zones">${[0, 1, 2].map((n) => `<button data-xn="s|${n}" aria-pressed="${XN.s === n}">${n ? n : 'Aucun'}</button>`).join('')}</div>
+          <p class="lbl">Rameur par semaine</p><div class="zones">${[0, 1, 2].map((n) => `<button data-xn="r|${n}" aria-pressed="${XN.r === n}">${n ? n : 'Aucun'}</button>`).join('')}</div>
+          <p class="small">Placées en priorité sur les jours libres, à partir de cette semaine. Pas de renfo la veille d'une séance de qualité ou d'une sortie longue, deux jours d'écart entre deux renfos, rien dans les 2 jours autour d'une course, pas de renfo la semaine de course. Les séries suivent le plan : fondation (3 × 10), force (4 × 5), entretien les 2 semaines avant la course, une semaine allégée sur 4. Les séances de ton Excel comptent : si ton plan prévoit déjà un renfo, l'app en ajoute un de moins.</p></div>` : ''}
         ${swR('log', 'Noter chaque séance', 'Après une séance faite : effort ressenti, douleurs, chaussures.')}
         ${swR('shoes', 'Kilométrage des chaussures', 'Prévient quand une paire arrive en fin de vie.')}
         ${simple() ? '' : swR('pace', 'Mes allures', 'Traduit « VMA 95 % », « allure semi », « EF »… en minutes au kilomètre, et calcule le temps de chaque répétition.') + paceP + swR('form', 'Forme (Intervals.icu)', 'FC de repos, sommeil et VFC comparés à votre base, avec conseil d’ajustement.')}
@@ -1928,7 +2053,7 @@ var IV = (function(){
     try { if (navigator.vibrate) navigator.vibrate(f > 900 ? 300 : 80); } catch (e) {}
   }
   async function wake(on) { try { if (on && 'wakeLock' in navigator && document.visibilityState === 'visible') WL = await navigator.wakeLock.request('screen'); else if (!on && WL) { await WL.release(); WL = null; } } catch (e) {} }
-  const KC = { work: '#ffb15c', run: '#86bbff', bike: '#ff8fc8', walk: '#c9c0ff', rec: '#c9c0ff', warm: '#a9e5c8', cool: '#a9e5c8' };
+  const KC = { work: '#ffb15c', run: '#86bbff', bike: '#ff8fc8', row: '#ff8fc8', set: '#5fd3b0', hold: '#5fd3b0', walk: '#c9c0ff', rec: '#c9c0ff', warm: '#a9e5c8', cool: '#a9e5c8' };
   function runOpen(id) {
     const s = S.find((x) => x.id === id);
     if (!s) return;
@@ -1964,9 +2089,12 @@ var IV = (function(){
     R.acc = over; R.t0 = Date.now(); R.lb = null; R.half = false;
     const x = R.steps[R.i], nx = R.steps[R.i + 1];
     if (!first) beep(990, 0.35);
-    setTimeout(() => say(`${x.lbl}${x.rep ? ', ' + x.rep.replace('/', ' sur ') : ''}, ${x.km ? x.sub.replace(/.*environ/, 'environ') : fSay(x.sec)}`), first ? 900 : 350);
+    setTimeout(() => say(x.man ? `${x.lbl}, ${x.sub}, ${x.big.replace('/', 'par')}` : x.k === 'hold' ? `${x.lbl}, ${x.sub}, ${fSay(x.sec)}` : `${x.lbl}${x.rep ? ', ' + x.rep.replace('/', ' sur ') : ''}, ${x.km ? x.sub.replace(/.*environ/, 'environ') : fSay(x.sec)}`), first ? 900 : 350);
+    const pb = $('#rPa');
+    if (pb) { if (x.man) { pb.textContent = 'Série faite'; pb.dataset.rdone = '1'; delete pb.dataset.rpause; } else { pb.textContent = R.paused ? 'Reprendre' : 'Pause'; pb.dataset.rpause = '1'; delete pb.dataset.rdone; } }
     $('#rK').textContent = x.lbl + (x.rep ? '  ' + x.rep : '');
     $('#rK').style.setProperty('--sc', KC[x.k]);
+    if (x.man) $('#rC').textContent = x.big;
     $('#rS').textContent = x.sub || (x.k === 'work' ? 'On accélère' : x.k === 'rec' || x.k === 'walk' ? 'On récupère, on souffle' : x.k === 'run' ? 'Allure où tu peux parler' : '');
     $('#rN').innerHTML = nx ? `Ensuite : <b>${esc(nx.lbl)}</b>, ${esc(fSay(nx.sec))}` : 'Dernière étape';
     runEl.querySelectorAll('#rP i').forEach((el, i) => { el.className = i < R.i ? 'd' : i === R.i ? 'cur' : ''; });
@@ -1975,7 +2103,8 @@ var IV = (function(){
   function runTick() {
     if (!R || R.end || R.i < 0 || R.paused) return;
     let x = R.steps[R.i], el = R.acc + (Date.now() - R.t0) / 1000;
-    while (el >= x.sec) { const over = el - x.sec; runNext(over); if (!R || R.end) return; x = R.steps[R.i]; el = R.acc + (Date.now() - R.t0) / 1000; }
+    while (!x.man && el >= x.sec) { const over = el - x.sec; runNext(over); if (!R || R.end) return; x = R.steps[R.i]; el = R.acc + (Date.now() - R.t0) / 1000; }
+    if (x.man) { const d0 = R.steps.slice(0, R.i).reduce((a, y) => a + y.sec, 0) + Math.min(el, x.sec); $('#rE').textContent = fClock((Date.now() - R.start - R.pz) / 1000); $('#rL').textContent = 'reste environ ' + fClock(Math.max(0, R.total - d0)); return; }
     const rem = x.sec - el, s = Math.ceil(rem);
     if (rem <= 3.05 && s >= 1 && R.lb !== s) { R.lb = s; beep(660, 0.1); }
     if (!R.half && x.sec >= 600 && el >= x.sec / 2) { R.half = true; say(`Moitié de l'étape, encore ${fSay(rem)}`); }
@@ -1987,7 +2116,7 @@ var IV = (function(){
     if (cur) cur.style.setProperty('--p', ((el / x.sec) * 100).toFixed(1) + '%');
   }
   function runPause() {
-    if (!R || R.end) return;
+    if (!R || R.end || (R.steps[R.i] && R.steps[R.i].man)) return;
     if (R.paused) { R.paused = false; R.t0 = Date.now(); R.pz += Date.now() - R.ps; runEl.classList.remove('paused'); $('#rPa').textContent = 'Pause'; say('On repart'); }
     else { R.acc += (Date.now() - R.t0) / 1000; R.paused = true; R.ps = Date.now(); runEl.classList.add('paused'); $('#rPa').textContent = 'Reprendre'; say('Pause'); }
   }
@@ -2075,6 +2204,7 @@ var IV = (function(){
     if (ds.rgo) { runStart(); return; }
     if (ds.rq) { runClose(); return; }
     if (ds.rpause) { runPause(); return; }
+    if (ds.rdone) { if (R && !R.end) runNext(0); return; }
     if (ds.rskip) { if (R && !R.end) { if (R.paused) runPause(); runNext(0); } return; }
     if (ds.rplus) { if (R && !R.end && R.i >= 0) { R.steps[R.i].sec += 60; R.total += 60; runTick(); } return; }
     if (ds.rstop) { arm(t, 'Confirmer', 'Arrêter', () => runFinish(true)); return; }
@@ -2085,6 +2215,9 @@ var IV = (function(){
     if (ds.wk) { sel = P.addD(sel, +ds.wk); render(); return; }
     if (ds.open) { openSheet(ds.open); return; }
     if (ds.mv != null) { mvOpen = ds.mv || null; ask = null; render(); return; }
+    if (ds.xmvto) { const [to, o] = ds.xmvto.split('|'); if (to) XMV[o] = to; else delete XMV[o]; LS.set('mp.xmv', XMV); mvOpen = null; closeSheet(); resolve(); if (to) sel = to; render(); toast(to ? 'Séance déplacée au ' + fLongL(to) + '.' : 'Jour proposé rétabli.'); return; }
+    if (ds.eq) { EQ[ds.eq] = !EQ[ds.eq]; LS.set('mp.eq', EQ); resolve(); render(); return; }
+    if (ds.xn) { const [k, n] = ds.xn.split('|'); XN[k] = +n; LS.set('mp.xn', XN); resolve(); render(); return; }
     if (ds.mvto) { const [to, from] = ds.mvto.split('|'); closeSheet(); sel = to; doSwap(from, to); return; }
     if (ds.done) {
       const s = S.find((x) => x.id === ds.done);
@@ -2174,7 +2307,7 @@ var IV = (function(){
   document.addEventListener('change', (e) => {
     const t = e.target;
     if (t === fi) { importFile(fi.files && fi.files[0]); fi.value = ''; return; }
-    if (t.dataset && t.dataset.opt) { OPT[t.dataset.opt] = t.checked; saveOpt(); if (t.dataset.opt === 'form') LS.set('mp.form', t.checked); if (t.dataset.opt === 'wx' && t.checked) wxFetch(); render(); return; }
+    if (t.dataset && t.dataset.opt) { OPT[t.dataset.opt] = t.checked; if (t.dataset.opt === 'xtra') { if (t.checked && !OPT.xtraFrom) OPT.xtraFrom = TODAY; } saveOpt(); if (t.dataset.opt === 'xtra') resolve(); if (t.dataset.opt === 'form') LS.set('mp.form', t.checked); if (t.dataset.opt === 'wx' && t.checked) wxFetch(); render(); return; }
     if (t.dataset && t.dataset.goal) { const v = parseHMS(t.value); if (v) GOAL[t.dataset.goal] = v; else delete GOAL[t.dataset.goal]; LS.set('mp.goal', GOAL); render(); return; }
     if (t.dataset && t.dataset.sh != null) { const off = new Set(plan.off || []); if (t.checked) off.delete(t.dataset.sh); else off.add(t.dataset.sh); plan.off = [...off]; LS.set('mp.plan', plan); resolve(); render(); return; }
     if (t.id === 'ivpullsw') {
