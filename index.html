@@ -2096,7 +2096,7 @@ var IV = (function(){
     $('#rK').style.setProperty('--sc', KC[x.k]);
     if (x.man) $('#rC').textContent = x.big;
     $('#rS').textContent = x.sub || (x.k === 'work' ? 'On accélère' : x.k === 'rec' || x.k === 'walk' ? 'On récupère, on souffle' : x.k === 'run' ? 'Allure où tu peux parler' : '');
-    $('#rN').innerHTML = nx ? `Ensuite : <b>${esc(nx.lbl)}</b>, ${esc(fSay(nx.sec))}` : 'Dernière étape';
+    $('#rN').innerHTML = nx ? `Ensuite : <b>${esc(nx.lbl)}</b>, ${esc(nx.man ? nx.big + (/^\d+$/.test(nx.big) ? ' répétitions' : '') : fSay(nx.sec))}` : 'Dernière étape';
     runEl.querySelectorAll('#rP i').forEach((el, i) => { el.className = i < R.i ? 'd' : i === R.i ? 'cur' : ''; });
     runTick();
   }
